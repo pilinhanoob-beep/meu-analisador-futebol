@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FOOTBALL AI ANALYZER PRO V1.0</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome para Ícones e Chart.js para os Gráficos de Comparação -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+    <!-- Topbar / Header Geral -->
+    <header class="main-header">
+        <div class="logo-area">
+            <i class="fa-solid fa-circle-nodes logo-icon"></i>
+            <h1>FOOTBALL AI <span class="highlight">ANALYZER PRO</span> <span class="version">V1.0</span></h1>
+        </div>
+        <div class="api-status">
+            <span class="status-indicator connected"></span>
+            <span class="status-text">API DISPONÍVEL</span>
+        </div>
+    </header>
+
+    <!-- Layout Principal -->
+    <div class="dashboard-container">
+        
+        <!-- Sidebar de Navegação Lateral -->
+        <aside class="sidebar">
+            <nav class="nav-menu">
+                <a href="#search-section" class="nav-item active" data-tab="search"><i class="fa-solid fa-magnifying-glass"></i> Pesquisar Partida</a>
+                <a href="#overview-section" class="nav-item locked" data-tab="overview"><i class="fa-solid fa-chart-simple"></i> Visão Geral (5 Jgs)</a>
+                <a href="#teams-section" class="nav-item locked" data-tab="teams"><i class="fa-solid fa-shield-halved"></i> Painel dos Times</a>
+                <a href="#players-section" class="nav-item locked" data-tab="players"><i class="fa-solid fa-users"></i> Estatísticas de Jogadores</a>
+                <a href="#rankings-section" class="nav-item locked" data-tab="rankings"><i class="fa-solid fa-trophy"></i> Rankings Avançados</a>
+                <a href="#markets-section" class="nav-item locked" data-tab="markets"><i class="fa-solid fa-comments-dollar"></i> Tendências & Mercados</a>
+                <a href="#ai-section" class="nav-item locked" data-tab="ai"><i class="fa-solid fa-brain"></i> Projeção Inteligente (IA)</a>
+                <a href="#config-section" class="nav-item" data-tab="config"><i class="fa-solid fa-gear"></i> Configuração de API</a>
+            </nav>
+            <div class="sidebar-footer">
+                <p>Análise restrita aos últimos 5 jogos oficiais.</p>
+            </div>
+        </aside>
+
+        <!-- Conteúdo Principal Dinâmico -->
+        <main class="content-viewport">
+            
+            <!-- ABA 1: PESQUISA E SELEÇÃO DE PARTIDA -->
+            <section id="search-section" class="tab-content active">
+                <div class="welcome-box">
+                    <h2>Análise Preditiva Baseada em Dados Oficiais</h2>
+                    <p>Insira os dois clubes para processar instantaneamente as métricas coletivas e individuais das últimas 5 partidas oficiais (excluindo amistosos).</p>
+                </div>
+
+                <div class="search-engine-box">
+                    <div class="search-inputs-row">
+                        <!-- Time Mandante -->
+                        <div class="search-field">
+                            <label><i class="fa-solid fa-house"></i> Time da Casa (Mandante)</label>
+                            <input type="text" id="home-search" placeholder="Ex: Real Madrid, Palmeiras..." autocomplete="off">
+                            <div id="home-suggestions" class="autocomplete-suggestions"></div>
+                        </div>
+
+                        <div class="vs-divider">X</div>
+
+                        <!-- Time Visitante -->
+                        <div class="search-field">
+                            <label><i class="fa-solid fa-plane"></i> Time de Fora (Visitante)</label>
+                            <input type="text" id="away-search" placeholder="Ex: Barcelona, Flamengo..." autocomplete="off">
+                            <div id="away-suggestions" class="autocomplete-suggestions"></div>
+                        </div>
+                    </div>
+
+                    <button id="btn-analyze" class="btn-primary-action" disabled>
+                        <i class="fa-solid fa-bolt"></i> PROCESSAR ANÁLISE AUTOMÁTICA
+                    </button>
+                </div>
+
+                <!-- Loader de Processamento (Oculto inicialmente) -->
+                <div id="main-loader" class="loader-container hidden">
+                    <div class="spinner"></div>
+                    <p id="loader-text">Buscando dados na API e ignorando amistosos...</p>
+                </div>
+            </section>
+
+            <!-- ABA 2: VISÃO GERAL (SÓ ATIVA PÓS-PESQUISA) -->
+            <section id="overview-section" class="tab-content">
+                <div class="match-title-strip">
+                    <div class="team-strip-title" id="strip-home-name">---</div>
+                    <div class="strip-vs">VS</div>
+                    <div class="team-strip-title" id="strip-away-name">---</div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <!-- Gráfico Comparativo de Barras Proporcional -->
+                    <div class="card header-wide-card">
+                        <h3><i class="fa-solid fa-chart-bar"></i> Comparativo de Performance Recente (Últimos 5 Jogos)</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="comparisonChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 3: PAINEL DOS TIMES -->
+            <section id="teams-section" class="tab-content">
+                <div class="two-column-grid">
+                    <!-- Painel Time Mandante -->
+                    <div class="card">
+                        <h3 class="home-team-color-label" id="team-label-home">Mandante</h3>
+                        <table class="stats-table" id="table-team-home">
+                            <!-- Inserido dinamicamente via JS -->
+                        </table>
+                    </div>
+                    <!-- Painel Time Visitante -->
+                    <div class="card">
+                        <h3 class="away-team-color-label" id="team-label-away">Visitante</h3>
+                        <table class="stats-table" id="table-team-away">
+                            <!-- Inserido dinamicamente via JS -->
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 4: ESTATÍSTICAS DE JOGADORES -->
+            <section id="players-section" class="tab-content">
+                <div class="section-selector-row">
+                    <button class="sub-tab-btn active" id="btn-sub-players-home">Jogadores - Mandante</button>
+                    <button class="sub-tab-btn" id="btn-sub-players-away">Jogadores - Visitante</button>
+                </div>
+                
+                <div class="card table-responsive-container">
+                    <table class="players-data-table" id="main-players-table">
+                        <!-- Gerado dinamicamente via JS contendo os fundamentos filtrados -->
+                    </table>
+                </div>
+            </section>
+
+            <!-- ABA 5: RANKINGS AVANÇADOS -->
+            <section id="rankings-section" class="tab-content">
+                <div class="rankings-grid" id="rankings-container">
+                    <!-- Cards de rankings gerados via JS (Gols, Assistências, Desarmes, Faltas, etc) -->
+                </div>
+            </section>
+
+            <!-- ABA 6: TENDÊNCIAS E MERCADOS -->
+            <section id="markets-section" class="tab-content">
+                <div class="card info-premium-box">
+                    <h3><i class="fa-solid fa-money-bill-trend-up"></i> Painel de Alvos e Tendências de Linhas</h3>
+                    <p>Gatilhos estatísticos baseados estritamente na consistência individual dos jogadores envolvidos.</p>
+                </div>
+                <div class="markets-grid" id="markets-container">
+                    <!-- Itens estruturados para apostas de alto valor -->
+                </div>
+            </section>
+
+            <!-- ABA 7: PROJEÇÃO INTELIGENTE (IA) -->
+            <section id="ai-section" class="tab-content">
+                <div class="card ai-generation-card">
+                    <h3><i class="fa-solid fa-brain"></i> Relatório Analítico Gerado pela IA</h3>
+                    <div class="ai-box-output" id="ai-output-text">
+                        Aguardando seleção de dados para processar a síntese preditiva.
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 8: CONFIGURAÇÃO DE API -->
+            <section id="config-section" class="tab-content">
+                <div class="card config-card">
+                    <h3><i class="fa-solid fa-key"></i> Integração com Provedor de Dados (API-Football)</h3>
+                    <p>O sistema consome os dados direto dos endpoints oficiais do API-Football para garantir que as parciais e scouts dos últimos 5 confrontos oficiais sejam fidedignos.</p>
+                    
+                    <div class="form-group">
+                        <label for="api-key-input">Sua Chave de API (X-RapidAPI-Key):</label>
+                        <input type="password" id="api-key-input" placeholder="Insira seu Token da API aqui...">
+                    </div>
+                    <button id="btn-save-config" class="btn-secondary-action">Salvar Credenciais</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Scripts do Sistema -->
+    <script src="config.js"></script>
+    <script src="api.js"></script>
+    <script src="statistics.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
