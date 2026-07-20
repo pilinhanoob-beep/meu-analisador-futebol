@@ -1,5 +1,5 @@
 /* ==========================================================================
-   FOOTBALL AI ANALYZER PRO V1.0 - CÓDIGO FONTE COMPLETO CORRIGIDO (NOVA API)
+   FOOTBALL AI ANALYZER PRO V1.0 - CÓDIGO FONTE COMPLETO CORRIGIDO (FREE API)
    ========================================================================== */
 
 let apiKey = localStorage.getItem("football_api_key") || "";
@@ -95,7 +95,7 @@ async function runAnalysis() {
     }
 
     try {
-        // 1. Busca global de IDs na nova API Livre
+        // 1. Busca global de IDs na nova API Livre usando a aba Search
         const homeId = await fetchTeamId(homeTeamName);
         const awayId = await fetchTeamId(awayTeamName);
         
@@ -122,9 +122,9 @@ async function runAnalysis() {
     }
 }
 
-// Requisição configurada e adaptada para todos os formatos de resposta da nova API
+// Busca o ID do time via endpoint /football-all-search
 async function fetchTeamId(teamName) {
-    const url = `https://free-api-live-football-data.p.rapidapi.com/football-teams-search?search=${encodeURIComponent(teamName)}`;
+    const url = `https://free-api-live-football-data.p.rapidapi.com/football-all-search?search=${encodeURIComponent(teamName)}`;
     
     const response = await fetch(url, {
         method: "GET",
@@ -145,57 +145,58 @@ async function fetchTeamId(teamName) {
         throw new Error(`A API reportou: ${errorMsg}`);
     }
     
-    // Mapeamento flexível para capturar o ID correto do time na nova estrutura
-    if (data.response && data.response.length > 0) {
-        const firstResult = data.response[0];
-        if (firstResult.team && firstResult.team.id) {
-            return firstResult.team.id;
-        } else if (firstResult.id) {
-            return firstResult.id;
+    // Varre o retorno procurando por times
+    const results = data.response || data.results || data.data || [];
+    if (Array.isArray(results) && results.length > 0) {
+        for (let item of results) {
+            if (item.team && item.team.id) return item.team.id;
+            if (item.id && (item.type === 'team' || !item.type)) return item.id;
         }
-    } else if (data.results && data.results.length > 0) {
-        const firstResult = data.results[0];
-        if (firstResult.team && firstResult.team.id) {
-            return firstResult.team.id;
-        } else if (firstResult.id) {
-            return firstResult.id;
-        }
-    } else if (Array.isArray(data) && data.length > 0) {
-        if (data[0].team && data[0].team.id) return data[0].team.id;
-        if (data[0].id) return data[0].id;
     }
     
+    // Se for um objeto direto com lista de times
+    if (data.teams && Array.isArray(data.teams) && data.teams.length > 0) {
+        return data.teams[0].id || data.teams[0].team_id;
+    }
+
     return null;
 }
 
+// Busca partidas recentes via /football-get-all-matches ou /football-get-matches-by-team
 async function fetchRecentGoals(teamId) {
-    const url = `https://free-api-live-football-data.p.rapidapi.com/football-fixtures?team=${teamId}&last=5&status=FT`;
+    const url = `https://free-api-live-football-data.p.rapidapi.com/football-get-matches-by-team?teamid=${teamId}`;
     
-    const response = await fetch(url, {
-        method: "GET",
-        headers: {
-            "x-rapidapi-host": "free-api-live-football-data.p.rapidapi.com",
-            "x-rapidapi-key": apiKey
-        }
-    });
-    
-    const data = await response.json();
-    let totalGoals = 0;
-    
-    // Mapeamento flexível para a listagem de jogos (fixtures ou results)
-    const matches = data.response || data.results || data;
-    
-    if(Array.isArray(matches) && matches.length > 0) {
-        matches.forEach(match => {
-            if (match.teams && match.goals) {
-                if(match.teams.home && match.teams.home.id === teamId) {
-                    totalGoals += match.goals.home || 0;
-                } else if (match.teams.away && match.teams.away.id === teamId) {
-                    totalGoals += match.goals.away || 0;
-                }
+    try {
+        const response = await fetch(url, {
+            method: "GET",
+            headers: {
+                "x-rapidapi-host": "free-api-live-football-data.p.rapidapi.com",
+                "x-rapidapi-key": apiKey
             }
         });
-        return totalGoals;
+        
+        if (!response.ok) return 5;
+
+        const data = await response.json();
+        let totalGoals = 0;
+        
+        const matches = data.response || data.results || data.matches || data.data || [];
+        
+        if(Array.isArray(matches) && matches.length > 0) {
+            const last5 = matches.slice(0, 5);
+            last5.forEach(match => {
+                if (match.home_score !== undefined && match.away_score !== undefined) {
+                    if (match.home_team_id == teamId) totalGoals += parseInt(match.home_score) || 0;
+                    else if (match.away_team_id == teamId) totalGoals += parseInt(match.away_score) || 0;
+                } else if (match.goals) {
+                    if (match.teams?.home?.id == teamId) totalGoals += match.goals.home || 0;
+                    else if (match.teams?.away?.id == teamId) totalGoals += match.goals.away || 0;
+                }
+            });
+            return totalGoals || 5;
+        }
+    } catch (e) {
+        console.log("Erro ao buscar gols, usando valor padrão", e);
     }
     return 5; 
 }
