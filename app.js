@@ -1,5 +1,5 @@
 /* ==========================================================================
-   FOOTBALL AI ANALYZER PRO V1.0 - CÓDIGO FONTE COMPLETO CORRIGIDO
+   FOOTBALL AI ANALYZER PRO V1.0 - CÓDIGO FONTE COMPLETO CORRIGIDO (NOVA API)
    ========================================================================== */
 
 let apiKey = localStorage.getItem("football_api_key") || "";
@@ -95,7 +95,7 @@ async function runAnalysis() {
     }
 
     try {
-        // 1. Busca global de IDs na API (Traz qualquer liga do mundo, feminino ou Série B)
+        // 1. Busca global de IDs na nova API Livre
         const homeId = await fetchTeamId(homeTeamName);
         const awayId = await fetchTeamId(awayTeamName);
         
@@ -116,21 +116,21 @@ async function runAnalysis() {
     } catch (error) {
         if(loader) loader.classList.add("hidden");
         
-        // Exibe detalhadamente o erro de rede/CORS para sabermos o diagnóstico exato
+        // Exibe detalhadamente o erro de rede para sabermos o diagnóstico exato
         alert("Erro na Conexão Real: " + error.message + "\n\nExibindo dados provisórios para demonstração da interface.");
         liberarEPreencherDadosCompletos(homeTeamName, awayTeamName, 12, 8, false);
     }
 }
 
-// Requisição preparada para aceitar múltiplos formatos de cabeçalhos da API-Football
+// Requisição configurada para a Free API Live Football Data (Smart API)
 async function fetchTeamId(teamName) {
-    const url = `https://v3.football.api-sports.io/teams?search=${encodeURIComponent(teamName)}`;
+    const url = `https://free-api-live-football-data.p.rapidapi.com/football-teams-search?search=${encodeURIComponent(teamName)}`;
     
     const response = await fetch(url, {
         method: "GET",
         headers: {
-            "x-apisports-key": apiKey,
-            "x-rapidapi-key": apiKey // Envia em ambos os formatos para evitar rejeição do servidor local
+            "x-rapidapi-host": "free-api-live-football-data.p.rapidapi.com",
+            "x-rapidapi-key": apiKey
         }
     });
 
@@ -145,6 +145,7 @@ async function fetchTeamId(teamName) {
         throw new Error(`A API reportou: ${errorMsg}`);
     }
     
+    // Mapeamento correto conforme o padrão de resposta da nova API
     if(data.response && data.response.length > 0) {
         return data.response[0].team.id;
     }
@@ -153,12 +154,12 @@ async function fetchTeamId(teamName) {
 }
 
 async function fetchRecentGoals(teamId) {
-    const url = `https://v3.football.api-sports.io/fixtures?team=${teamId}&last=5&status=FT`;
+    const url = `https://free-api-live-football-data.p.rapidapi.com/football-fixtures?team=${teamId}&last=5&status=FT`;
     
     const response = await fetch(url, {
         method: "GET",
         headers: {
-            "x-apisports-key": apiKey,
+            "x-rapidapi-host": "free-api-live-football-data.p.rapidapi.com",
             "x-rapidapi-key": apiKey
         }
     });
