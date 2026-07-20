@@ -122,7 +122,7 @@ async function runAnalysis() {
     }
 }
 
-// Requisição configurada para a Free API Live Football Data (Smart API)
+// Requisição configurada e adaptada para todos os formatos de resposta da nova API
 async function fetchTeamId(teamName) {
     const url = `https://free-api-live-football-data.p.rapidapi.com/football-teams-search?search=${encodeURIComponent(teamName)}`;
     
@@ -145,9 +145,24 @@ async function fetchTeamId(teamName) {
         throw new Error(`A API reportou: ${errorMsg}`);
     }
     
-    // Mapeamento correto conforme o padrão de resposta da nova API
-    if(data.response && data.response.length > 0) {
-        return data.response[0].team.id;
+    // Mapeamento flexível para capturar o ID correto do time na nova estrutura
+    if (data.response && data.response.length > 0) {
+        const firstResult = data.response[0];
+        if (firstResult.team && firstResult.team.id) {
+            return firstResult.team.id;
+        } else if (firstResult.id) {
+            return firstResult.id;
+        }
+    } else if (data.results && data.results.length > 0) {
+        const firstResult = data.results[0];
+        if (firstResult.team && firstResult.team.id) {
+            return firstResult.team.id;
+        } else if (firstResult.id) {
+            return firstResult.id;
+        }
+    } else if (Array.isArray(data) && data.length > 0) {
+        if (data[0].team && data[0].team.id) return data[0].team.id;
+        if (data[0].id) return data[0].id;
     }
     
     return null;
@@ -167,12 +182,17 @@ async function fetchRecentGoals(teamId) {
     const data = await response.json();
     let totalGoals = 0;
     
-    if(data.response && data.response.length > 0) {
-        data.response.forEach(match => {
-            if(match.teams.home.id === teamId) {
-                totalGoals += match.goals.home || 0;
-            } else {
-                totalGoals += match.goals.away || 0;
+    // Mapeamento flexível para a listagem de jogos (fixtures ou results)
+    const matches = data.response || data.results || data;
+    
+    if(Array.isArray(matches) && matches.length > 0) {
+        matches.forEach(match => {
+            if (match.teams && match.goals) {
+                if(match.teams.home && match.teams.home.id === teamId) {
+                    totalGoals += match.goals.home || 0;
+                } else if (match.teams.away && match.teams.away.id === teamId) {
+                    totalGoals += match.goals.away || 0;
+                }
             }
         });
         return totalGoals;
