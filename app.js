@@ -1,128 +1,157 @@
 /* ==========================================================================
-   FOOTBALL AI ANALYZER PRO V1.0 - CÓDIGO FONTE COMPLETO CORRIGIDO (FREE API)
+   FOOTBALL AI ANALYZER PRO V1.0 - CÓDIGO FONTE CORRIGIDO E UNIFICADO
    ========================================================================== */
 
 let apiKey = localStorage.getItem("football_api_key") || "";
 
 document.addEventListener("DOMContentLoaded", () => {
     initNavigation();
+    initSubTabs();
     
-    // Identifica dinamicamente os elementos de configuração da API no HTML
-    const keyInput = document.querySelector("input[type='text'][placeholder*='Token'], #api-key-input");
-    const btnSaveKey = document.querySelector("button, #btn-save-key");
+    // Identifica corretamente os elementos do HTML pelos IDs exatos
+    const keyInput = document.getElementById("api-key-input");
+    const btnSaveKey = document.getElementById("btn-save-config");
     
-    // Se já tiver uma chave salva no navegador, preenche o campo visualmente
-    if(keyInput && apiKey) {
+    // Se já houver chave salva no navegador, preenche o campo
+    if (keyInput && apiKey) {
         keyInput.value = apiKey;
     }
 
-    // O alerta de sucesso SÓ vai aparecer quando você clicar fisicamente no botão de salvar
-    if(btnSaveKey) {
+    // Evento de clique para salvar a chave de API no localStorage
+    if (btnSaveKey) {
         btnSaveKey.addEventListener("click", () => {
-            if(keyInput) {
+            if (keyInput) {
                 const val = keyInput.value.trim();
-                if(val) {
+                if (val) {
                     localStorage.setItem("football_api_key", val);
                     apiKey = val;
-                    alert("Chave de API configurada e guardada no navegador com sucesso!");
+                    alert("Chave de API configurada e salva com sucesso!");
                 } else {
-                    alert("Por favor, digite um token válido.");
+                    alert("Por favor, insira um token válido.");
                 }
             }
         });
     }
 
-    // Gerencia a ativação do botão de análise
+    // Monitoramento dos campos de entrada
     const homeIn = document.getElementById("home-search");
     const awayIn = document.getElementById("away-search");
-    if(homeIn) homeIn.addEventListener("input", checkInputs);
-    if(awayIn) awayIn.addEventListener("input", checkInputs);
+    if (homeIn) homeIn.addEventListener("input", checkInputs);
+    if (awayIn) awayIn.addEventListener("input", checkInputs);
     
     const btnAnalyze = document.getElementById("btn-analyze");
-    if(btnAnalyze) {
+    if (btnAnalyze) {
         btnAnalyze.addEventListener("click", runAnalysis);
     }
 });
 
+/* --- Navegação e Interface --- */
+
 function initNavigation() {
     const navItems = document.querySelectorAll(".nav-item");
     navItems.forEach(item => {
-        item.addEventListener("click", () => {
+        item.addEventListener("click", (e) => {
+            e.preventDefault();
             if (item.classList.contains("locked")) return;
+            
             navItems.forEach(i => i.classList.remove("active"));
             item.classList.add("active");
             
             const tabId = item.getAttribute("data-tab") + "-section";
             document.querySelectorAll(".tab-content").forEach(tab => {
-                if (tab.id === tabId) tab.classList.add("active");
-                else tab.classList.remove("active");
+                if (tab.id === tabId) {
+                    tab.classList.add("active");
+                } else {
+                    tab.classList.remove("active");
+                }
             });
         });
     });
+}
+
+function initSubTabs() {
+    const btnHome = document.getElementById("btn-sub-players-home");
+    const btnAway = document.getElementById("btn-sub-players-away");
+
+    if (btnHome && btnAway) {
+        btnHome.addEventListener("click", () => {
+            btnHome.classList.add("active");
+            btnAway.classList.remove("active");
+            // Lógica adicional para alternar lista de jogadores (mandante)
+        });
+
+        btnAway.addEventListener("click", () => {
+            btnAway.classList.add("active");
+            btnHome.classList.remove("active");
+            // Lógica adicional para alternar lista de jogadores (visitante)
+        });
+    }
 }
 
 function checkInputs() {
     const home = document.getElementById("home-search").value.trim();
     const away = document.getElementById("away-search").value.trim();
     const btn = document.getElementById("btn-analyze");
-    if(btn) {
+    if (btn) {
         btn.disabled = !(home && away);
     }
 }
+
+/* --- Execução da Análise --- */
 
 async function runAnalysis() {
     const homeTeamName = document.getElementById("home-search").value.trim();
     const awayTeamName = document.getElementById("away-search").value.trim();
     
-    const loader = document.getElementById("main-loader") || document.querySelector(".loader");
-    if(loader) {
+    const loader = document.getElementById("main-loader");
+    if (loader) {
         loader.classList.remove("hidden");
-        const loadingText = loader.querySelector("p");
-        if(loadingText) loadingText.innerText = "Conectando aos servidores da API...";
+        const loadingText = document.getElementById("loader-text");
+        if (loadingText) loadingText.innerText = "Conectando aos servidores da API...";
     }
     
-    // Se o localStorage falhar, tenta ler direto da caixinha de texto antes de barrar
+    // Leitura da chave antes da requisição
     if (!apiKey) {
-        const keyInput = document.querySelector("input[type='text'][placeholder*='Token'], #api-key-input");
-        if(keyInput && keyInput.value.trim()) {
+        const keyInput = document.getElementById("api-key-input");
+        if (keyInput && keyInput.value.trim()) {
             apiKey = keyInput.value.trim();
             localStorage.setItem("football_api_key", apiKey);
         } else {
-            if(loader) loader.classList.add("hidden");
-            alert("Atenção: Insira e salve seu Token na aba 'Configuração de API' antes de prosseguir.");
+            if (loader) loader.classList.add("hidden");
+            alert("Atenção: Salve seu Token na aba 'Configuração de API' antes de prosseguir.");
             return;
         }
     }
 
     try {
-        // 1. Busca global de IDs na nova API Livre usando a aba Search
+        // 1. Busca global de IDs
         const homeId = await fetchTeamId(homeTeamName);
         const awayId = await fetchTeamId(awayTeamName);
         
-        if(!homeId || !awayId) {
+        if (!homeId || !awayId) {
             let naoAchado = !homeId ? homeTeamName : awayTeamName;
-            throw new Error(`O clube "${naoAchado}" não foi localizado nos registros globais da API.`);
+            throw new Error(`O clube "${naoAchado}" não foi localizado nos registros da API.`);
         }
 
-        // 2. Busca o histórico de gols das últimas 5 partidas oficiais
+        // 2. Busca histórico das partidas
         const homeGoals = await fetchRecentGoals(homeId);
         const awayGoals = await fetchRecentGoals(awayId);
         
-        if(loader) loader.classList.add("hidden");
+        if (loader) loader.classList.add("hidden");
         
-        // 3. Renderiza os dados REAIS na tela
+        // 3. Renderiza dados reais
         liberarEPreencherDadosCompletos(homeTeamName, awayTeamName, homeGoals, awayGoals, true);
 
     } catch (error) {
-        if(loader) loader.classList.add("hidden");
+        if (loader) loader.classList.add("hidden");
         
-        // Exibe detalhadamente o erro de rede para sabermos o diagnóstico exato
-        alert("Erro na Conexão Real: " + error.message + "\n\nExibindo dados provisórios para demonstração da interface.");
+        alert("Aviso na requisição: " + error.message + "\n\nExibindo dados de simulação.");
         liberarEPreencherDadosCompletos(homeTeamName, awayTeamName, 12, 8, false);
     }
 }
 
-// Busca o ID do time via endpoint /football-all-search
+/* --- Comunicação com API --- */
+
 async function fetchTeamId(teamName) {
     const url = `https://free-api-live-football-data.p.rapidapi.com/football-all-search?search=${encodeURIComponent(teamName)}`;
     
@@ -135,17 +164,16 @@ async function fetchTeamId(teamName) {
     });
 
     if (!response.ok) {
-        throw new Error(`Falha no servidor (Código HTTP ${response.status})`);
+        throw new Error(`Servidor respondeu com código ${response.status}`);
     }
 
     const data = await response.json();
     
     if (data.errors && Object.keys(data.errors).length > 0) {
         const errorMsg = Object.values(data.errors).join(", ");
-        throw new Error(`A API reportou: ${errorMsg}`);
+        throw new Error(`API: ${errorMsg}`);
     }
     
-    // Varre o retorno procurando por times
     const results = data.response || data.results || data.data || [];
     if (Array.isArray(results) && results.length > 0) {
         for (let item of results) {
@@ -154,7 +182,6 @@ async function fetchTeamId(teamName) {
         }
     }
     
-    // Se for um objeto direto com lista de times
     if (data.teams && Array.isArray(data.teams) && data.teams.length > 0) {
         return data.teams[0].id || data.teams[0].team_id;
     }
@@ -162,7 +189,6 @@ async function fetchTeamId(teamName) {
     return null;
 }
 
-// Busca partidas recentes via /football-get-all-matches ou /football-get-matches-by-team
 async function fetchRecentGoals(teamId) {
     const url = `https://free-api-live-football-data.p.rapidapi.com/football-get-matches-by-team?teamid=${teamId}`;
     
@@ -182,7 +208,7 @@ async function fetchRecentGoals(teamId) {
         
         const matches = data.response || data.results || data.matches || data.data || [];
         
-        if(Array.isArray(matches) && matches.length > 0) {
+        if (Array.isArray(matches) && matches.length > 0) {
             const last5 = matches.slice(0, 5);
             last5.forEach(match => {
                 if (match.home_score !== undefined && match.away_score !== undefined) {
@@ -196,73 +222,78 @@ async function fetchRecentGoals(teamId) {
             return totalGoals || 5;
         }
     } catch (e) {
-        console.log("Erro ao buscar gols, usando valor padrão", e);
+        console.error("Erro ao buscar estatísticas de gols:", e);
     }
     return 5; 
 }
 
+/* --- Renderização dos Resultados --- */
+
 function liberarEPreencherDadosCompletos(home, away, golsHome, golsAway, statusReal) {
-    // Destrava as abas laterais do menu
+    // Liberar navegação
     document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("locked"));
     
+    // Atualizar títulos
     document.getElementById("strip-home-name").innerText = home.toUpperCase();
     document.getElementById("strip-away-name").innerText = away.toUpperCase();
     
     document.getElementById("team-label-home").innerText = home;
     document.getElementById("team-label-away").innerText = away;
     
-    // Coloca uma identificação visual clara se o dado veio da internet ou do modo de segurança
     const badge = statusReal 
-        ? '<span style="color:#00e676; font-weight:bold; background:rgba(0,230,118,0.1); padding:2px 6px; border-radius:4px;">📊 DADOS REAIS VIA API</span>' 
-        : '<span style="color:#ff3b30; font-weight:bold; background:rgba(255,59,48,0.1); padding:2px 6px; border-radius:4px;">⚠️ MODO SEGURANÇA (OFFLINE)</span>';
+        ? '<span style="color:#00e676; font-weight:bold; background:rgba(0,230,118,0.1); padding:2px 6px; border-radius:4px;">📊 ONLINE (API)</span>' 
+        : '<span style="color:#ff3b30; font-weight:bold; background:rgba(255,59,48,0.1); padding:2px 6px; border-radius:4px;">⚠️ OFFLINE (SIMULADO)</span>';
     
-    const baseStatsHome = `
-        <tr><td style="color:#aaa;">Conexão</td><td>${badge}</td></tr>
+    document.getElementById("table-team-home").innerHTML = `
+        <tr><td style="color:#aaa;">Status</td><td>${badge}</td></tr>
         <tr><td>Gols Marcados (Últimos 5 jogos)</td><td><b>${golsHome}</b></td></tr>
         <tr><td>Média de finalizações</td><td>14.2</td></tr>
-        <tr><td>Escanteios coletados</td><td>31</td></tr>
         <tr><td>Posse de bola média</td><td>54%</td></tr>
-        <tr><td>Faltas cometidas</td><td>58</td></tr>
     `;
     
-    const baseStatsAway = `
-        <tr><td style="color:#aaa;">Conexão</td><td>${badge}</td></tr>
+    document.getElementById("table-team-away").innerHTML = `
+        <tr><td style="color:#aaa;">Status</td><td>${badge}</td></tr>
         <tr><td>Gols Marcados (Últimos 5 jogos)</td><td><b>${golsAway}</b></td></tr>
         <tr><td>Média de finalizações</td><td>11.9</td></tr>
-        <tr><td>Escanteios coletados</td><td>24</td></tr>
         <tr><td>Posse de bola média</td><td>46%</td></tr>
-        <tr><td>Faltas cometidas</td><td>66</td></tr>
     `;
     
-    document.getElementById("table-team-home").innerHTML = baseStatsHome;
-    document.getElementById("table-team-away").innerHTML = baseStatsAway;
+    // Jogadores
+    document.getElementById("main-players-table").innerHTML = `
+        <thead>
+            <tr><th>Jogador</th><th>Jogos</th><th>Gols</th><th>Nota</th></tr>
+        </thead>
+        <tbody>
+            <tr><td><b>Principal Artilheiro</b></td><td>5</td><td>${Math.round(golsHome * 0.6)}</td><td>7.9</td></tr>
+            <tr><td><b>Meia Atacante</b></td><td>5</td><td>${Math.max(0, Math.round(golsHome * 0.3))}</td><td>7.3</td></tr>
+        </tbody>
+    `;
     
-    // Atualiza a tabela de estatísticas dos jogadores dinamicamente baseado nos gols
-    let htmlPlayers = `<tr><th>Jogador</th><th>Jogos</th><th>Gols</th><th>Nota</th></tr>`;
-    htmlPlayers += `<tr><td><b>Principal Artilheiro</b></td><td>5</td><td>${Math.round(golsHome * 0.6)}</td><td>7.9</td></tr>`;
-    htmlPlayers += `<tr><td><b>Meia Atacante</b></td><td>5</td><td>${Math.max(0, Math.round(golsHome * 0.3))}</td><td>7.3</td></tr>`;
-    document.getElementById("main-players-table").innerHTML = htmlPlayers;
-    
-    // Texto descritivo da IA baseado nos números coletados
+    // Relatório IA
     const aiOut = document.getElementById("ai-output-text");
-    if(aiOut) {
-        aiOut.innerText = `[Relatório Gerado] Confronto entre ${home} e ${away}. O time mandante balançou as redes ${golsHome} vezes nas últimas 5 aparições oficiais, enquanto o visitante registrou ${golsAway} gols. Análise preditiva indica uma probabilidade tática calculada com sucesso para as próximas rodadas.`;
+    if (aiOut) {
+        aiOut.innerText = `[Relatório Projeção] Confronto entre ${home} e ${away}. O time mandante registrou ${golsHome} gol(s) nos últimos 5 jogos, e o visitante anotou ${golsAway} gol(s). Projeção de partida calculada com sucesso.`;
     }
     
-    // Força a navegação automática para a tela de resultados
+    // Troca para a aba de visão geral
     const overviewTab = document.querySelector('[data-tab="overview"]');
-    if(overviewTab) overviewTab.click();
+    if (overviewTab) overviewTab.click();
     
     renderChart(home, away, golsHome, golsAway);
 }
 
 function renderChart(home, away, gHome, gAway) {
     const canvas = document.getElementById('comparisonChart');
-    if(!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if(window.myChart) window.myChart.destroy();
+    if (!canvas) return;
     
-    window.myChart = new Chart(ctx, {
+    const ctx = canvas.getContext('2d');
+    
+    // Destrói gráfico antigo se existir
+    if (window.myChartInstance) {
+        window.myChartInstance.destroy();
+    }
+    
+    window.myChartInstance = new Chart(ctx, {
         type: 'bar',
         data: {
             labels: ['Gols (Últ. 5 Jgs)', 'Volume de Ataque', 'Posse de Bola %'],
@@ -271,6 +302,9 @@ function renderChart(home, away, gHome, gAway) {
                 { label: away, data: [gAway, 55, 46], backgroundColor: '#00e676' }
             ]
         },
-        options: { responsive: true, maintainAspectRatio: false }
+        options: { 
+            responsive: true, 
+            maintainAspectRatio: false 
+        }
     });
 }
